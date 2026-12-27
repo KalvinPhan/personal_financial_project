@@ -1,0 +1,29 @@
+.venv\Scripts\Activate.ps1
+
+Vì sao đặt tên tham số là tx_type thay vì type? Trong Python, type là hàm dựng sẵn (type(x)). Tránh đặt tên biến trùng với hàm dựng sẵn giúp tránh lỗi ngầm.
+**data.model_dump(): model_dump() biến đối tượng Pydantic thành dict (VD: {"date": ..., "amount": 50000}), còn dấu ** (dictionary unpacking) bung các cặp key=value đó truyền thẳng vào Transaction(...).
+db.add() → db.commit() → db.refresh():
+add: đưa vào hàng chờ trong RAM.
+commit: ghi thật xuống file finance.db.
+refresh: đọc ngược lại từ DB để lấy id và created_at vừa được tự động sinh ra.
+exclude_unset=True (trong hàm update): Nếu người dùng chỉ gửi {"amount": 80000} để sửa số tiền, Pydantic sẽ chỉ trích xuất đúng trường amount, không ghi đè None làm mất category hay date cũ.
+
+1. Tư duy xử lý file Excel chuẩn thực tế
+
+Khi người dùng tải file Excel từ web lên, mình cần xử lý khéo léo 4 vấn đề hay gặp ngoài đời thực:
+
+Xử lý trong RAM bằng BytesIO: Đọc thẳng luồng byte gửi từ web vào pandas.read_excel(BytesIO(content)), không cần lưu file tạm ra ổ cứng rồi lại phải xóa.
+Đánh số dòng lỗi khớp với Excel (start=2): Trong Excel, dòng 1 là dòng tiêu đề cột (date, type...), dữ liệu bắt đầu từ dòng 2. Khi báo lỗi "Row 5: Amount must be > 0", người dùng mở Excel dò đúng dòng 5 là thấy ngay.
+Chấp nhận dữ liệu người dùng gõ hơi "lệch chuẩn":
+Tên cột viết hoa Date, AMOUNT hoặc dính dấu cách → chuẩn hóa .strip().lower().
+Ngày gõ kiểu 2026-12-25 hoặc kiểu Việt Nam 25/12/2026, hay ô định dạng Date của Excel → đều đọc được.
+Số tiền có dấu phẩy kiểu "50,000" → bỏ dấu , trước khi ép sang float.
+Không làm sập cả file vì 1 dòng sai: Những dòng đúng được lưu hàng loạt bằng create_transactions_bulk, còn những dòng sai được gom vào danh sách errors trả về cho web hiển thị rõ dòng nào sai và sai lỗi gì.
+
+BytesIO & output.seek(0): BytesIO giống như "một file ảo nằm trong RAM". Sau khi to_excel() ghi xong dữ liệu, con trỏ đang nằm ở cuối file — nếu quên output.seek(0) để tua con trỏ về đầu, trình duyệt tải file về sẽ nhận được 0 byte (file rỗng)! Đây là lỗi kinh điển nhiều người đi làm vẫn mắc.
+
+  
+pd.isna(value): Trong pandas, ô trống trong Excel khi đọc ra thường mang giá trị đặc biệt NaN (Not a Number). Không thể kiểm tra ô trống bằng if value is None: vì NaN is not None! Phải dùng pd.isna(value).
+
+  
+Hàm có dấu gạch dưới ở đầu (_parse_date, _parse_amount): Quy ước trong Python cho các hàm phụ trợ nội bộ (private helper) chỉ dùng bên trong file này, không gọi từ file khác.
