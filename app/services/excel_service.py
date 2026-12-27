@@ -25,7 +25,7 @@ def validate_excel_file(filename :str, content: bytes) -> None:
         allowed = ",".join(sorted(ALLOWED_EXCEL_EXTENSIONS))
         raise ValueError(f"Invalid file format '{ext}'.Allowed:{allowed}")
     if not content: 
-        raise ValueError("Uploaded Excel file in empty") 
+        raise ValueError("Uploaded Excel file is empty") 
     max_bytes  = MAX_UPLOAD_SIZE_MB *1024*1024
     if len(content)  > max_bytes: 
         raise ValueError(f"File exceeds {MAX_UPLOAD_SIZE_MB}MB limit" )
@@ -54,7 +54,7 @@ def _parse_amount(value:object) ->float:
     except ValueError as exc: 
         raise ValueError(f"Invalid amount:'{value}'")from exc 
     if amount <= 0: 
-        raise ValueError("Amoiunt must be greater than 0")
+        raise ValueError("Amount must be greater than 0")
     return amount 
 def import_transactions_from_excel(
         db: Session, filename:str, content:bytes) -> dict:
@@ -133,7 +133,7 @@ def generate_template_excel() -> BytesIO:
             "type":"income",
             "category": "Salary", 
             "amount":  2000,
-            "paymen_method" : "Bank Transfer",
+            "payment_method" : "Bank Transfer",
             "note" : "Monthly salary" 
         },
         {
